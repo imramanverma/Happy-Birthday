@@ -231,14 +231,15 @@
     const tEnd = clamp(t0 + dur, CIRCLE_END + 0.5, PHASE1_END - 0.05);
 
     const theta0 = a0 + spd * t0;
-    const p0x = CIRCLE_CX + Math.cos(theta0) * rad;
-    const p0y = CIRCLE_CY + Math.sin(theta0) * rad;
+    // Relative offsets from the dynamic screen-centered ring center
+    const p0x = Math.cos(theta0) * rad;
+    const p0y = Math.sin(theta0) * rad;
 
     // Outward radial + tangential fling peak for dramatic scatter
     const burstR = CIRCLE_R * (1.45 + r3 * 1.35);
     const burstTheta = theta0 + 0.85 + r1 * 0.8;
-    const p1x = CIRCLE_CX + Math.cos(burstTheta) * burstR;
-    const p1y = CIRCLE_CY + Math.sin(burstTheta) * burstR;
+    const p1x = Math.cos(burstTheta) * burstR;
+    const p1y = Math.sin(burstTheta) * burstR;
 
     ringAngle0[i]   = a0;
     ringRadius[i]   = rad;
@@ -286,6 +287,8 @@
     baseScale: 1,
     baseOffsetX: 0,
     baseOffsetY: 0,
+    ringCX: CIRCLE_CX,
+    ringCY: CIRCLE_CY,
     zoomProgress: 0,
 
     resize() {
@@ -315,6 +318,10 @@
         this.baseOffsetX = (vw - (MIN_X + MAX_X) * this.baseScale) * 0.5;
         this.baseOffsetY = (vh - SRC_H * this.baseScale) * 0.5;
       }
+
+      // Always keep the initial rotating circle dead-center in the viewport
+      this.ringCX = (vw * 0.5 - this.baseOffsetX) / Math.max(0.0001, this.baseScale);
+      this.ringCY = (vh * 0.5 - this.baseOffsetY) / Math.max(0.0001, this.baseScale);
     },
 
     update(elapsed) {
@@ -978,6 +985,8 @@
     // PER-CELL INDEPENDENT LAYER EVALUATION
     // -----------------------------------------------------------------------
     const ringScale = 0.72 + 0.28 * smoothstep(0.0, 0.45, elapsed);
+    const ringCX = camera.ringCX;
+    const ringCY = camera.ringCY;
 
     for (let i = 0; i < N; i++) {
       const reg = regionArr[i];
@@ -996,8 +1005,8 @@
       if (elapsed < tScatter) {
         const theta = ringAngle0[i] + ringSpeed[i] * elapsed;
         const rad = ringRadius[i] * ringScale;
-        px = CIRCLE_CX + Math.cos(theta) * rad;
-        py = CIRCLE_CY + Math.sin(theta) * rad;
+        px = ringCX + Math.cos(theta) * rad;
+        py = ringCY + Math.sin(theta) * rad;
 
         const gStep = Math.floor(elapsed * 12 + seedB[i] * 10) % FALL_GLYPHS.length;
         charIdx = Math.min(RAMP_LEN - 1, Math.max(1, Math.round(1 + (gStep / FALL_GLYPHS.length) * Math.max(3, charIdx))));
@@ -1014,8 +1023,12 @@
         const inv = 1 - u;
 
         // Quadratic Bezier: circle edge -> radial/tangential scatter burst -> image cell
-        px = inv * inv * scatterP0X[i] + 2 * inv * u * scatterP1X[i] + u * u * bx;
-        py = inv * inv * scatterP0Y[i] + 2 * inv * u * scatterP1Y[i] + u * u * by;
+        const p0x = ringCX + scatterP0X[i];
+        const p0y = ringCY + scatterP0Y[i];
+        const p1x = ringCX + scatterP1X[i];
+        const p1y = ringCY + scatterP1Y[i];
+        px = inv * inv * p0x + 2 * inv * u * p1x + u * u * bx;
+        py = inv * inv * p0y + 2 * inv * u * p1y + u * u * by;
 
         if (p < 0.78) {
           const gStep = Math.floor(elapsed * 14 + seedB[i] * 10) % FALL_GLYPHS.length;
@@ -1266,8 +1279,8 @@
             rad = p.radius + bt * p.burstSpeed;
           }
 
-          const px = CIRCLE_CX + Math.cos(theta) * rad;
-          const py = CIRCLE_CY + Math.sin(theta) * rad;
+          const px = ringCX + Math.cos(theta) * rad;
+          const py = ringCY + Math.sin(theta) * rad;
           const sx = offX + px * scale;
           const sy = offY + py * scale;
           if (sx < -20 || sx > vw + 20 || sy < -20 || sy > vh + 20) continue;
