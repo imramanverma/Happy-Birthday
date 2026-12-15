@@ -818,6 +818,12 @@
 
     function startPlayback(fromUserGesture) {
       if (!enabled) return;
+      if (fromUserGesture && actx && actx.state === 'suspended') {
+        // Recreate inside the user gesture so Chrome enters 'running' synchronously
+        try { actx.close().catch(() => {}); } catch (_) {}
+        actx = null;
+        master = null;
+      }
       ensureContext();
       if (actx.state === 'running') {
         if (!playing) {
@@ -826,14 +832,6 @@
           updateUi();
           schedulePhrase(sessionId);
         }
-        return;
-      }
-      if (!fromUserGesture) {
-        // Discard pre-gesture suspended context so the first real user gesture
-        // constructs a fresh AudioContext synchronously in 'running' state.
-        try { actx.close().catch(() => {}); } catch (_) {}
-        actx = null;
-        master = null;
         return;
       }
       if (actx.state === 'suspended') {
