@@ -712,6 +712,9 @@
     }
 
     function ensureContext() {
+      if (actx && actx.state === 'closed') {
+        actx = null;
+      }
       if (actx) return;
       actx = new AudioCtx();
       master = actx.createGain();
@@ -825,7 +828,15 @@
         }
         return;
       }
-      if (fromUserGesture && actx.state === 'suspended') {
+      if (!fromUserGesture) {
+        // Discard pre-gesture suspended context so the first real user gesture
+        // constructs a fresh AudioContext synchronously in 'running' state.
+        try { actx.close().catch(() => {}); } catch (_) {}
+        actx = null;
+        master = null;
+        return;
+      }
+      if (actx.state === 'suspended') {
         actx.resume().then(() => {
           if (enabled && !playing && actx && actx.state === 'running') {
             clearScheduled();

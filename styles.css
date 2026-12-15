@@ -36,6 +36,8 @@ html, body {
   font-size: 12px;
   letter-spacing: 0.04em;
   cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
   transition: background 0.25s ease, border-color 0.25s ease, transform 0.2s ease, opacity 0.25s ease;
 }
 #sound-toggle:hover {
