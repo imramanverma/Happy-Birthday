@@ -290,7 +290,7 @@
 
     resize() {
       vw = window.innerWidth;
-      vh = window.innerHeight;
+      vh = (window.visualViewport && window.visualViewport.height) ? Math.round(window.visualViewport.height) : window.innerHeight;
       dpr = Math.min(window.devicePixelRatio || 1, 2);
 
       canvas.width = Math.round(vw * dpr);
@@ -301,10 +301,20 @@
       glowCanvas.width = Math.max(1, Math.round(vw * 0.28));
       glowCanvas.height = Math.max(1, Math.round(vh * 0.28));
 
-      // Fit the entire image cleanly and center it in the viewport
-      this.baseScale = Math.min((vw * 0.96) / ACTIVE_W, (vh * 0.96) / SRC_H);
-      this.baseOffsetX = (vw - (MIN_X + MAX_X) * this.baseScale) * 0.5;
-      this.baseOffsetY = (vh - SRC_H * this.baseScale) * 0.5;
+      if (vw < vh) {
+        // Mobile / portrait viewports: cover the entire screen edge-to-edge with zero black bars
+        this.baseScale = Math.max(vw / SRC_W, vh / SRC_H);
+        const focusMobileX = SRC_W * 0.33;
+        const rawOX = vw * 0.5 - focusMobileX * this.baseScale;
+        const rawOY = (vh - SRC_H * this.baseScale) * 0.5;
+        this.baseOffsetX = clamp(rawOX, vw - SRC_W * this.baseScale, 0);
+        this.baseOffsetY = clamp(rawOY, vh - SRC_H * this.baseScale, 0);
+      } else {
+        // Desktop / landscape viewports: fit full portrait cleanly centered
+        this.baseScale = Math.min((vw * 0.96) / ACTIVE_W, (vh * 0.96) / SRC_H);
+        this.baseOffsetX = (vw - (MIN_X + MAX_X) * this.baseScale) * 0.5;
+        this.baseOffsetY = (vh - SRC_H * this.baseScale) * 0.5;
+      }
     },
 
     update(elapsed) {
@@ -320,7 +330,8 @@
       const breathPanX = postZoom * (Math.sin((elapsed - ZOOM_END) * 0.23) * 4.0);
       const breathPanY = postZoom * (Math.cos((elapsed - ZOOM_END) * 0.29) * 3.0);
 
-      const focusX = FACE_CX + breathPanX;
+      const isPortraitScreen = vw < vh;
+      const focusX = (isPortraitScreen ? SRC_W * 0.32 : FACE_CX) + breathPanX;
       const focusY = FACE_CY + breathPanY;
 
       const curScale = this.baseScale + (targetScale - this.baseScale) * zp;
@@ -332,9 +343,18 @@
       const startOX = this.baseOffsetX;
       const startOY = this.baseOffsetY;
 
+      let nextOX = startOX + (closeOffsetX - startOX) * zp;
+      let nextOY = startOY + (closeOffsetY - startOY) * zp;
+
+      // On mobile/portrait, clamp offsets so edges never pull away from viewport bounds
+      if (isPortraitScreen) {
+        if (SRC_W * finalScale >= vw) nextOX = clamp(nextOX, vw - SRC_W * finalScale, 0);
+        if (SRC_H * finalScale >= vh) nextOY = clamp(nextOY, vh - SRC_H * finalScale, 0);
+      }
+
       this.scale = finalScale;
-      this.offsetX = startOX + (closeOffsetX - startOX) * zp;
-      this.offsetY = startOY + (closeOffsetY - startOY) * zp;
+      this.offsetX = nextOX;
+      this.offsetY = nextOY;
     },
 
     screenToPortraitX(sx) {
@@ -908,6 +928,9 @@
   // =========================================================================
   camera.resize();
   window.addEventListener('resize', () => camera.resize());
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', () => camera.resize());
+  }
 
   let startTime = performance.now();
   let lastTime = startTime;
