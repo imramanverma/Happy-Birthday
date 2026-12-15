@@ -43,6 +43,10 @@ html, body {
   border-color: rgba(255, 210, 224, 0.5);
   transform: translateY(-1px);
 }
+#sound-toggle.needs-gesture {
+  border-color: rgba(255, 210, 224, 0.52);
+  box-shadow: 0 0 16px rgba(255, 180, 206, 0.22);
+}
 #sound-toggle.is-playing {
   border-color: rgba(255, 196, 214, 0.45);
   color: rgba(255, 228, 236, 0.96);

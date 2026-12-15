@@ -692,17 +692,22 @@
     let loopTimer = null;
     let enabled = true;
     let playing = false;
-    let resuming = false;
     let sessionId = 0;
 
     function updateUi() {
       if (!soundBtn) return;
-      if (playing && enabled) {
+      if (playing && enabled && actx && actx.state === 'running') {
         soundBtn.textContent = '♪ Music On';
         soundBtn.classList.add('is-playing');
-      } else {
-        soundBtn.textContent = enabled ? '♪ Tap for Music' : '♪ Music Off';
+        soundBtn.classList.remove('needs-gesture');
+      } else if (enabled) {
+        soundBtn.textContent = '♪ Tap for Music';
         soundBtn.classList.remove('is-playing');
+        soundBtn.classList.add('needs-gesture');
+      } else {
+        soundBtn.textContent = '♪ Music Off';
+        soundBtn.classList.remove('is-playing');
+        soundBtn.classList.remove('needs-gesture');
       }
     }
 
@@ -710,12 +715,22 @@
       if (actx) return;
       actx = new AudioCtx();
       master = actx.createGain();
-      master.gain.value = 0.26;
+      master.gain.value = 0.28;
       const lp = actx.createBiquadFilter();
       lp.type = 'lowpass';
       lp.frequency.value = 3200;
       master.connect(lp);
       lp.connect(actx.destination);
+      actx.onstatechange = () => {
+        if (actx && actx.state === 'running' && enabled && !playing) {
+          clearScheduled();
+          playing = true;
+          updateUi();
+          schedulePhrase(sessionId);
+        } else {
+          updateUi();
+        }
+      };
     }
 
     function clearScheduled() {
@@ -798,33 +813,32 @@
       loopTimer = setTimeout(() => schedulePhrase(mySession), Math.max(1000, waitMs));
     }
 
-    function startPlayback() {
-      if (!enabled || playing || resuming) return;
+    function startPlayback(fromUserGesture) {
+      if (!enabled) return;
       ensureContext();
-      if (actx.state === 'suspended') {
-        resuming = true;
+      if (actx.state === 'running') {
+        if (!playing) {
+          clearScheduled();
+          playing = true;
+          updateUi();
+          schedulePhrase(sessionId);
+        }
+        return;
+      }
+      if (fromUserGesture && actx.state === 'suspended') {
         actx.resume().then(() => {
-          resuming = false;
-          if (enabled && !playing && actx.state === 'running') {
+          if (enabled && !playing && actx && actx.state === 'running') {
             clearScheduled();
             playing = true;
             updateUi();
             schedulePhrase(sessionId);
           }
-        }).catch(() => {
-          resuming = false;
-        });
-      } else if (actx.state === 'running') {
-        clearScheduled();
-        playing = true;
-        updateUi();
-        schedulePhrase(sessionId);
+        }).catch(() => {});
       }
     }
 
     function stopPlayback() {
       playing = false;
-      resuming = false;
       clearScheduled();
       if (actx && actx.state === 'running') {
         actx.suspend().catch(() => {});
@@ -835,9 +849,9 @@
     if (soundBtn) {
       soundBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (!playing) {
+        if (!playing || !actx || actx.state !== 'running') {
           enabled = true;
-          startPlayback();
+          startPlayback(true);
         } else {
           enabled = false;
           stopPlayback();
@@ -845,12 +859,16 @@
       });
     }
 
+    // Only auto-start on load if the browser already permits running AudioContext
+    try { startPlayback(false); } catch (_) {}
     updateUi();
-    try { startPlayback(); } catch (_) {}
 
     return {
-      unlock() {
-        if (enabled && !playing) startPlayback();
+      unlock(target) {
+        if (soundBtn && target && (target === soundBtn || soundBtn.contains(target))) return;
+        if (enabled && (!playing || !actx || actx.state !== 'running')) {
+          startPlayback(true);
+        }
       },
       get isPlaying() { return playing; },
     };
@@ -858,7 +876,7 @@
 
   window.addEventListener('pointermove', (e) => cursor.onMove(e.clientX, e.clientY), { passive: true });
   window.addEventListener('pointerdown', (e) => {
-    birthdayAudio.unlock();
+    birthdayAudio.unlock(e.target);
     cursor.onMove(e.clientX, e.clientY);
     if (ripples.length >= MAX_RIPPLES) ripples.shift();
     ripples.push({
@@ -870,8 +888,9 @@
       age: 0,
       life: 1.1,
     });
-  }, { passive: true });
-  window.addEventListener('keydown', () => birthdayAudio.unlock(), { passive: true });
+  }, { capture: true, passive: true });
+  window.addEventListener('touchstart', (e) => birthdayAudio.unlock(e.target), { capture: true, passive: true });
+  window.addEventListener('keydown', () => birthdayAudio.unlock(null), { capture: true, passive: true });
   window.addEventListener('pointerleave', () => cursor.onLeave(), { passive: true });
   window.addEventListener('blur', () => cursor.onLeave(), { passive: true });
 
