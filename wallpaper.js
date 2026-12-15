@@ -36,8 +36,8 @@
   const CIRCLE_END = 2.2;     // 0–2.2s: rotating ASCII circle vortex
   const PHASE1_END = 5.2;     // 2.2–5.2s: circle scatters outward & assembles the image
   const REVEAL_END = 7.0;     // 5.2–7.0s: full image reveal hold
-  const ZOOM_END   = 10.6;    // 7.0–10.6s: subtle cinematic breathing zoom
-  const FACE_ZOOM_FACTOR = 1.15; // Subtle zoom keeping the full group framed
+  const ZOOM_END   = 10.6;    // Unused when FACE_ZOOM_FACTOR === 1.0
+  const FACE_ZOOM_FACTOR = 1.0; // No final zoom-in; keep full framed portrait steady
 
   // Canvas setup
   const canvas = document.getElementById('wallpaper');
@@ -324,44 +324,11 @@
       this.ringCY = (vh * 0.5 - this.baseOffsetY) / Math.max(0.0001, this.baseScale);
     },
 
-    update(elapsed) {
-      // Subtle living zoom after full image reveal
-      const zp = smootherstep(REVEAL_END, ZOOM_END, elapsed);
-      this.zoomProgress = zp;
-
-      const targetScale = this.baseScale * FACE_ZOOM_FACTOR;
-
-      // Gentle living micro-breathing drift after zoom settles
-      const postZoom = smoothstep(ZOOM_END, ZOOM_END + 2.5, elapsed);
-      const breathZoom = postZoom * (Math.sin((elapsed - ZOOM_END) * 0.34) * 0.018);
-      const breathPanX = postZoom * (Math.sin((elapsed - ZOOM_END) * 0.23) * 4.0);
-      const breathPanY = postZoom * (Math.cos((elapsed - ZOOM_END) * 0.29) * 3.0);
-
-      const isPortraitScreen = vw < vh;
-      const focusX = (isPortraitScreen ? SRC_W * 0.32 : FACE_CX) + breathPanX;
-      const focusY = FACE_CY + breathPanY;
-
-      const curScale = this.baseScale + (targetScale - this.baseScale) * zp;
-      const finalScale = curScale * (1 + breathZoom);
-
-      const closeOffsetX = vw * 0.5 - focusX * finalScale;
-      const closeOffsetY = vh * 0.5 - focusY * finalScale;
-
-      const startOX = this.baseOffsetX;
-      const startOY = this.baseOffsetY;
-
-      let nextOX = startOX + (closeOffsetX - startOX) * zp;
-      let nextOY = startOY + (closeOffsetY - startOY) * zp;
-
-      // On mobile/portrait, clamp offsets so edges never pull away from viewport bounds
-      if (isPortraitScreen) {
-        if (SRC_W * finalScale >= vw) nextOX = clamp(nextOX, vw - SRC_W * finalScale, 0);
-        if (SRC_H * finalScale >= vh) nextOY = clamp(nextOY, vh - SRC_H * finalScale, 0);
-      }
-
-      this.scale = finalScale;
-      this.offsetX = nextOX;
-      this.offsetY = nextOY;
+    update() {
+      this.zoomProgress = 0;
+      this.scale = this.baseScale;
+      this.offsetX = this.baseOffsetX;
+      this.offsetY = this.baseOffsetY;
     },
 
     screenToPortraitX(sx) {
