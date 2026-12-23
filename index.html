@@ -4,13 +4,20 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Happy Birthday Nirmal</title>
-    <link rel="stylesheet" href="styles.css?v=9">
+    <link rel="stylesheet" href="styles.css?v=16">
 </head>
 <body>
     <canvas id="wallpaper"></canvas>
-    <button id="sound-toggle" type="button" aria-label="Toggle Birthday Music">♪ Play Music</button>
 
-    <script src="portrait-data.js?v=9"></script>
-    <script src="wallpaper.js?v=9"></script>
+    <button id="sound-toggle" class="glass-pill" type="button" aria-label="Toggle Birthday Music">♪ Tap for Music</button>
+
+    <nav id="scene-nav" class="scene-nav" aria-label="Gallery scenes">
+        <button id="prev-scene" class="nav-arrow" type="button" aria-label="Previous photo">‹</button>
+        <div id="scene-dots" class="scene-dots" role="tablist" aria-label="Choose scene"></div>
+        <button id="next-scene" class="nav-arrow" type="button" aria-label="Next photo">›</button>
+    </nav>
+
+    <script src="portrait-data.js?v=16"></script>
+    <script src="wallpaper.js?v=16"></script>
 </body>
 </html>
