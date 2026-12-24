@@ -37,7 +37,7 @@
   const NAV_SHOW_AT = 3.0;
   const AUTO_INTERVAL = 3.2;
   const MORPH_DUR = 0.8;
-  const TITLE_TEXT = 'Happy Birthday Nirmal';
+  const TITLE_TEXT = 'Happy Birthday Bestie';
 
   // Canvas & contexts
   const canvas = document.getElementById('wallpaper');
